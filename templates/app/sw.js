@@ -18,7 +18,7 @@ self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/")) return;
   // Red primero; si no hay conexión, se usa la copia guardada.
   e.respondWith(fetch(e.request).then((r) => {
-    if (r.ok && ARCHIVOS.includes(url.pathname)) {
+    if (r.ok && ARCHIVOS.includes(url.pathname + url.search)) {
       const copia = r.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copia));
     }

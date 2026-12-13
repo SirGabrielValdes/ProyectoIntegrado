@@ -174,6 +174,7 @@ class AppMovilWebTests(PruebaSGR):
     """La web app (PWA) se sirve sin sesión: la autenticación la hace la API con token."""
 
     def test_shell_manifiesto_y_service_worker(self):
+        """EF-App móvil | Web app móvil (PWA) | Sin sesión iniciada | Pedir /app/, /app/manifest.webmanifest y /app/sw.js | Responden 200 sin pedir login; el manifiesto es instalable (standalone, ámbito /app/, color #C41230, ícono 512) y el service worker no guarda en caché la API"""
         r = self.client.get("/app/")
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, 'rel="manifest"')
@@ -195,3 +196,7 @@ class AppMovilWebTests(PruebaSGR):
         self.assertEqual(r["Service-Worker-Allowed"], "/app/")
         cuerpo = r.content.decode()
         self.assertIn("/api/", cuerpo)  # la API se excluye de la caché
+        # La copia sin conexión usa las mismas URL versionadas que pide la página.
+        pagina = self.client.get("/app/").content.decode()
+        self.assertIn("app/app.js?v=", pagina)
+        self.assertIn("app/app.js?v=", cuerpo)

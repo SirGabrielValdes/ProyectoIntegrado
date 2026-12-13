@@ -465,7 +465,7 @@ def ui_tubo(c):
     captura(pg, "30_dashboard_delegacion.png", completa=True)
     entrar(pg, url, "superadmin")
     pg.goto(url + "/dashboard/coordinador/")
-    assert "Cumplimiento por delegación" in pg.inner_text("main")
+    assert "Ranking de delegaciones" in pg.inner_text("main")
     captura(pg, "31_dashboard_general.png", completa=True)
     return "28..31_*.png"
 
@@ -490,6 +490,16 @@ def ui_arrastre_tubo(c):
     pg, url = c["pg"], c["url"]
     entrar(pg, url, "delegado")
     pg.goto(url + "/tubo/")
+    if not pg.locator(".col-ingresado .tarjeta-tubo").count():
+        # UI-15 ya movió la única tarjeta de prueba: se ingresa una nueva desde el formulario.
+        pg.goto(url + "/tubo/nuevo/")
+        pg.fill("#id_titulo", "Despeje de sumidero (prueba de arrastre)")
+        pg.fill("#id_solicitante", "JJVV Centro")
+        pg.select_option("#id_responsable", index=1)
+        pg.click("main form[data-validar] button[type=submit]")
+        pg.wait_for_load_state()
+        mensajes(pg)
+        pg.goto(url + "/tubo/")
     codigo = pg.inner_text(".col-ingresado .tarjeta-tubo >> nth=0 >> .tarjeta-tubo__codigo")
     # 1) Saltar una etapa (Ingresados -> En proceso): la columna no acepta la tarjeta.
     arrastrar(pg, ".col-ingresado .tarjeta-tubo", ".col-en_proceso .kanban__lista")
@@ -505,20 +515,23 @@ def ui_arrastre_tubo(c):
     captura(pg, "32_tubo_arrastre_confirmar.png")
     pg.click(".swal2-cancel")
     mensajes(pg)
-    assert codigo in pg.inner_text(".col-ingresado")
+    assert codigo in pg.inner_text(".col-ingresado"), f"{codigo} debía volver a Ingresados"
     # 2b) Arrastre rápido (un solo movimiento) a la columna siguiente: también se acepta.
     arrastrar(pg, ".col-ingresado .tarjeta-tubo", ".col-pendiente", dy=200, pasos=1)
     texto = swal(pg)
     assert "Mover compromiso" in texto and codigo in texto, texto
-    pg.click(".swal2-cancel")
-    mensajes(pg)
+    pg.click(".swal2-cancel")  # el primer clic debe funcionar (SortableJS no debe tragárselo)
+    texto = mensajes(pg)
+    assert "Operación cancelada" in texto, texto
+    assert codigo in pg.inner_text(".col-ingresado"), f"{codigo} debía volver a Ingresados tras el arrastre rápido"
     # 3) Etapa siguiente confirmada, soltando sobre la cabecera de la columna: se guarda.
     arrastrar(pg, ".col-ingresado .tarjeta-tubo", ".col-pendiente .kanban__cabecera", dy=12)
     swal(pg)
     pg.click(".swal2-confirm")
     pg.wait_for_url(url + "/tubo/")
-    assert "movido a «Pendiente»" in mensajes(pg)
-    assert codigo in pg.inner_text(".col-pendiente")
+    texto = mensajes(pg)
+    assert "movido a «Pendiente»" in texto, texto
+    assert codigo in pg.inner_text(".col-pendiente"), f"{codigo} no quedó en Pendientes"
     captura(pg, "33_tubo_arrastre_guardado.png", completa=True)
     # 4) A Realizados sin evidencia aprobada: se rechaza y vuelve.
     pg.click(".col-pendiente .tarjeta-tubo >> nth=0 >> button.btn-estado")
@@ -538,6 +551,99 @@ def ui_arrastre_tubo(c):
     return "32..35_*.png"
 
 
+@caso("UI-17", "Metas por funcionario: el delegado ajusta la meta de una persona y el funcionario la ve como «Personalizada»")
+def ui_metas_funcionario(c):
+    pg, url = c["pg"], c["url"]
+    entrar(pg, url, "delegado")
+    pg.goto(url + "/metas-funcionario/nuevo/")
+    pg.click("form[data-validar] button[type=submit]")
+    assert "Complete los datos requeridos" in swal(pg)
+    cerrar_swal(pg)
+    pg.select_option("#id_funcionario", label="Fernanda Funcionaria")
+    pg.select_option("#id_item", index=1)
+    item = pg.eval_on_selector("#id_item", "s => s.options[s.selectedIndex].text")
+    pg.fill("#id_cantidad", "3")
+    pg.fill("#id_motivo", "Licencia parcial: meta ajustada (prueba de interfaz)")
+    captura(pg, "36_meta_funcionario_form.png", completa=True)
+    pg.click("form[data-validar] button[type=submit]")
+    pg.wait_for_load_state()
+    assert "Operación exitosa" in mensajes(pg)
+    pg.goto(url + "/metas-funcionario/")
+    assert "Fernanda Funcionaria" in pg.inner_text("main")
+    captura(pg, "37_metas_funcionario_lista.png", completa=True)
+    entrar(pg, url, "funcionario", NUEVA)
+    pg.goto(url + "/dashboard/funcionario/")
+    texto = pg.inner_text("main")
+    assert "Personalizada" in texto, texto[:500]
+    captura(pg, "38_dashboard_meta_personalizada.png", completa=True)
+    # Limpieza: el delegado elimina la meta para que la prueba se pueda repetir.
+    entrar(pg, url, "delegado")
+    pg.goto(url + "/metas-funcionario/?q=Licencia")
+    pg.click("tbody tr:has-text('Fernanda Funcionaria') form[action$='/eliminar/'] button")
+    swal(pg)
+    pg.click(".swal2-confirm")
+    pg.wait_for_load_state()
+    assert "Operación exitosa" in mensajes(pg)
+    return f"36..38_*.png (ítem: {item})"
+
+
+@caso("UI-18", "Dashboard coordinador: ranking de delegaciones y alertas; el delegado no tiene acceso")
+def ui_dashboard_coordinador(c):
+    pg, url = c["pg"], c["url"]
+    entrar(pg, url, "coordinador")
+    pg.goto(url + "/dashboard/coordinador/")
+    texto = pg.inner_text("main")
+    assert "Ranking de delegaciones" in texto and "Alertas" in texto, texto[:400]
+    assert pg.locator("table >> nth=0").locator("tbody tr").count() >= 2
+    captura(pg, "39_dashboard_coordinador.png", completa=True)
+    entrar(pg, url, "delegado")
+    pg.goto(url + "/dashboard/coordinador/")
+    assert "403" in pg.inner_text("body") or "No tiene permiso" in pg.inner_text("body")
+    cerrar_swal_si(pg)
+    return "39_dashboard_coordinador.png"
+
+
+@caso("UI-19", "Web app móvil /app/: ingresar con token, crear compromiso, avanzar y subir foto de evidencia")
+def ui_app_movil(c):
+    pg, url = c["pg"], c["url"]
+    pg.context.clear_cookies()
+    pg.set_viewport_size({"width": 390, "height": 844})
+    pg.goto(url + "/app/")
+    pg.evaluate("localStorage.clear()")
+    pg.reload()
+    pg.wait_for_selector("#form-ingreso")
+    pg.fill("#ident", "funcionario")
+    pg.fill("#clave", NUEVA)
+    pg.press("#clave", "Enter")
+    pg.wait_for_selector("#lista .tarjeta", timeout=8000)
+    captura(pg, "40_app_lista.png")
+    pg.click("#tab-nuevo")
+    pg.wait_for_selector("#form-nuevo")
+    pg.fill("#titulo", "Retiro de escombros (prueba app)")
+    pg.fill("#solicitante", "JJVV Las Compañías")
+    captura(pg, "41_app_nuevo.png")
+    pg.click("#form-nuevo button[type=submit]")
+    assert "Compromiso ingresado" in mensajes(pg)
+    pg.wait_for_selector("#btn-avanzar")
+    for _ in range(2):
+        pg.click("#btn-avanzar")
+        swal(pg)
+        pg.click(".swal2-confirm")
+        mensajes(pg)
+        pg.wait_for_selector("#btn-avanzar")
+    assert pg.is_disabled("#btn-avanzar"), "El cierre debe exigir evidencia aprobada"
+    foto = EVID / "40_app_lista.png"
+    pg.set_input_files("#foto", str(foto))
+    pg.fill("#desc-foto", "Trabajo terminado")
+    pg.click("#form-foto button[type=submit]")
+    assert "Evidencia" in mensajes(pg)
+    pg.wait_for_selector(".evidencia")
+    captura(pg, "42_app_detalle_evidencia.png", completa=True)
+    pg.evaluate("localStorage.clear()")
+    pg.set_viewport_size({"width": 1366, "height": 850})
+    return "40..42_*.png"
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--url", default="http://127.0.0.1:8000")
@@ -552,7 +658,8 @@ def main():
         ctx = {"pg": pg, "url": args.url.rstrip("/"), "log": args.log}
         for prueba in [ui_login_incorrecto, ui_login_vacio, ui_menus_por_rol, ui_recuperacion, ui_listado,
                        ui_eliminar, ui_formulario, ui_cambio_delegacion, ui_atencion, ui_pendiente, ui_403,
-                       ui_movil, ui_clave_provisoria, ui_actividad, ui_tubo, ui_arrastre_tubo]:
+                       ui_movil, ui_clave_provisoria, ui_actividad, ui_tubo, ui_arrastre_tubo,
+                       ui_metas_funcionario, ui_dashboard_coordinador, ui_app_movil]:
             prueba(ctx)
         navegador.close()
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M")

@@ -32,9 +32,10 @@ Los módulos marcados como *plantilla* tienen navegación e interfaz, pero su l�
 | JJVV y organizaciones | V C E D X | V C E D X | V C E D X | V |
 | Matriz de actividades | V C D X A | V X A | V C D X A | V C D |
 | Ausencias (semáforo) | V C E D X | V C E D X | V C E D X | — |
+| Metas por funcionario | V C E D X | V C E D X | V C E D X | — |
 | Tubo de trabajo | V C E X A | V C E X A | V C E X A | V C E |
 | Áreas de apoyo | V C E D X | V C E D X | V | — |
-| Dashboard general | V | V | — | — |
+| Dashboard coordinador | V | V | — | — |
 | Dashboard por delegación | V | V | V | — |
 | Dashboard por funcionario | V | V | V | V |
 | Vecinos *(plantilla)* | V | V | V | V |
@@ -57,8 +58,9 @@ Además del rol de permisos, cada funcionario tiene un **cargo** que define sus 
 - **Atenciones:** la delegación y el usuario responsable se toman de la sesión, no del formulario. Las atenciones de otra delegación responden **404** aunque se abra su URL.
 - **Exportaciones:** usan el mismo filtro y alcance del listado, en todas sus páginas, sin contraseñas, tokens ni campos internos.
 - **Matriz de actividades:** el funcionario ve solo sus actividades; el delegado (permiso «aprobar») ve las de toda su delegación y es el único que registra felicitaciones.
-- **Dashboards:** el general muestra las delegaciones autorizadas; el de funcionario muestra el propio, y el delegado puede ver el de su equipo, pero no el de funcionarios de otras delegaciones (404).
-- **Tubo de trabajo:** los compromisos, las fotos y la API móvil se limitan a la delegación del usuario. Las fotos no se publican: se sirven por una vista que valida el permiso.
+- **Metas por funcionario:** el delegado ajusta la meta de las personas de su delegación activa; el coordinador, de sus delegaciones autorizadas. No se puede asignar en trimestres cerrados ni repetir ítem y trimestre para la misma persona.
+- **Dashboards:** el dashboard coordinador muestra solo las delegaciones autorizadas, con ranking y alertas; el de funcionario muestra el propio, y el delegado puede ver el de su equipo, pero no el de funcionarios de otras delegaciones (404).
+- **Tubo de trabajo:** los compromisos, las fotos y la API móvil (web app `/app/` y app nativa) se limitan a las delegaciones del usuario. Crear compromisos desde la app exige `tubo.crear`; avanzar, subir fotos y cerrar exige `tubo.editar`, y el cierre necesita una evidencia aprobada. Las fotos no se publican: se sirven por una vista que valida el permiso.
 
 ## Usuarios de prueba
 

@@ -1,6 +1,6 @@
 # SGR · Sistema de Gestión de Requerimientos
 
-**Proyecto Integrado · Ilustre Municipalidad de La Serena · Etapa 3 (módulos transaccionales)**
+**Proyecto Integrado · Ilustre Municipalidad de La Serena · Etapa 3 y entrega final**
 
 Aplicación web para el registro de la atención ciudadana en las delegaciones municipales de La Serena. Incluye:
 
@@ -8,13 +8,14 @@ Aplicación web para el registro de la atención ciudadana en las delegaciones m
 - seis mantenedores (CRUD);
 - ingreso de atenciones con catálogos dependientes y contexto de delegación;
 - permisos por rol, validados en el servidor;
-- **Etapa 3:** trimestres de evaluación con metas por cargo, matriz de actividades con las reglas de puntaje de la Coordinación de Delegaciones, ausencias que ajustan las metas, tubo de trabajo con evidencias fotográficas, tres dashboards con semáforo y una API REST para la app móvil.
+- **Etapa 3:** trimestres de evaluación con metas por cargo, matriz de actividades con las reglas de puntaje de la Coordinación de Delegaciones, ausencias que ajustan las metas, tubo de trabajo con evidencias fotográficas, tres dashboards con semáforo y una API REST para la app móvil;
+- **Entrega final:** metas por funcionario (ajuste personal sobre la meta del cargo), dashboard coordinador con ranking y alertas, cierre de compromisos con evidencia desde el celular, y app móvil en dos versiones: web app (`/app/`) y app nativa Expo (`app_movil/`) para adjuntar evidencias y crear compromisos.
 
 Todas las pantallas usan un mismo template con la identidad visual institucional (Rojo Heráldico `#C41230`).
 
 | | |
 |---|---|
-| **Versión de la entrega** | `v3.0.0-etapa3`. La misma versión aparece en el pie de cada pantalla y se fija con la etiqueta Git de la entrega |
+| **Versión de la entrega** | `v4.0.0-entrega-final`. La misma versión aparece en el pie de cada pantalla y se fija con la etiqueta Git de la entrega |
 | **URL AWS** | `http://<IP-ELÁSTICA-O-DOMINIO>` ← *completar al desplegar (ver `docs/despliegue_aws.md`)* |
 | **Acceso de evaluación** | Usuarios de prueba en `docs/roles_y_permisos.md`. La contraseña se entrega al docente por un canal privado |
 
@@ -95,7 +96,8 @@ No se necesita archivo `.env` para trabajar localmente: sin él, el proyecto usa
 |---|---|
 | Tablero Kanban (GitHub Projects) y tarjetas de la entrega | [`docs/kanban.md`](docs/kanban.md) |
 | Reglas de negocio de la matriz y su prueba | [`docs/reglas_matriz.md`](docs/reglas_matriz.md) |
-| API REST para la app móvil | [`docs/api_movil.md`](docs/api_movil.md) |
+| API REST para la app móvil y web app `/app/` | [`docs/api_movil.md`](docs/api_movil.md) |
+| App móvil nativa (Expo): Expo Go y generación del .apk | [`app_movil/README.md`](app_movil/README.md) |
 | Roles, permisos y cargos | [`docs/roles_y_permisos.md`](docs/roles_y_permisos.md) |
 
 ## Configuración
@@ -159,10 +161,13 @@ Leyenda: **Operativo** = funciona con persistencia real y está probado · **Sim
 | JJVV y organizaciones | **Operativo** | Juntas de vecinos y organizaciones funcionales por delegación |
 | Matriz de actividades | **Operativo** | Reglas del correo de la Coordinación: nombre y teléfono, delegado como usuario, coordinaciones, 7 por día, cierre semanal y felicitaciones (ver `docs/reglas_matriz.md`) |
 | Ausencias (pestaña del semáforo) | **Operativo** | Las ingresa el delegado y ajustan la meta automáticamente |
-| Dashboards general, por delegación y por funcionario | **Operativo** | Cumplimiento automático con tope de 120 % por ítem y semáforo verde/amarillo/rojo |
+| Metas por funcionario | **Operativo** | El delegado (su delegación) o el coordinador (sus delegaciones) fija la meta de una persona por ítem y trimestre, con motivo. Reemplaza la del cargo solo para ella y se marca «Personalizada» en su dashboard |
+| Dashboards coordinador, por delegación y por funcionario | **Operativo** | Cumplimiento automático con tope de 120 % por ítem y semáforo verde/amarillo/rojo. El del coordinador agrega ranking de delegaciones y alertas de funcionarios en rojo |
 | Tubo de trabajo | **Operativo** | Tablero Ingresados → Pendientes → En proceso → Realizados (tarjetas arrastrables solo a la etapa siguiente, con confirmación; «Realizados» exige foto aprobada), historial, áreas de apoyo e indicadores. Se deriva desde actividades y atenciones |
 | Evidencias fotográficas | **Operativo** | Carga desde la web o la app; el delegado aprueba o rechaza; «Realizado» exige una evidencia aprobada |
-| API REST para la app móvil | **Operativo** (API) / **Pendiente** (app) | Token, listado de compromisos y carga de fotos (`docs/api_movil.md`). La app móvil es otro proyecto |
+| API REST para la app móvil | **Operativo** | Token, listado, detalle, crear compromiso, avanzar etapa, cierre y carga de fotos (`docs/api_movil.md`) |
+| Web app móvil `/app/` | **Operativo** | Funciona en el navegador del teléfono. Instalarla en la pantalla de inicio requiere HTTPS (dominio pendiente) |
+| App móvil nativa (Expo) | **Operativo** en Expo Go | Mismas funciones que la web app, con cámara y galería. El `.apk` se genera con `eas build` (cuenta gratuita de Expo) |
 | Ingreso de atención | **Operativo** | Vecino existente o nuevo (RUT validado), Tipo → Sub Atención dependiente, delegación, responsable y fecha automáticos, folio, sin doble envío |
 | Listado y consulta de atenciones | **Operativo** | Alcance por delegación activa |
 | Roles, permisos y contexto de delegación | **Operativo** | Validados en el servidor |
@@ -173,9 +178,9 @@ Leyenda: **Operativo** = funciona con persistencia real y está probado · **Sim
 
 | Tipo | Comando | Resultado | Evidencia |
 |---|---|---|---|
-| Funcionales (106 casos: acceso, recuperación, 6 CRUD, listados, perfiles, delegación, atención y 35 de la Etapa 3: correcciones, matriz, reglas, semáforo, tubo, arrastre, evidencias y API) | `python manage.py test tests` | 106/106 | — |
+| Funcionales (115 casos: acceso, recuperación, 6 CRUD, listados, perfiles, delegación, atención, 35 de la Etapa 3 y 9 de la entrega final: metas por funcionario, dashboard coordinador, API de la app y web app) | `python manage.py test tests` | 115/115 | — |
 | Matriz de pruebas funcionales | `python pruebas/generar_matriz.py --responsable "Nombre"` | Genera la matriz | [`docs/pruebas/matriz_pruebas_funcionales.xlsx`](docs/pruebas/matriz_pruebas_funcionales.xlsx) / [`.md`](docs/pruebas/matriz_pruebas_funcionales.md) |
-| Interfaz en navegador (16 casos: SweetAlert2, búsqueda en vivo, clave provisoria, matriz, tubo, arrastre de tarjetas y dashboards) | `python pruebas/e2e/pruebas_interfaz.py --url <url> --log <log-servidor>` | 16/16 | [`docs/pruebas/resultados_interfaz.md`](docs/pruebas/resultados_interfaz.md), capturas en [`docs/evidencias/`](docs/evidencias/) |
+| Interfaz en navegador (19 casos: SweetAlert2, búsqueda en vivo, clave provisoria, matriz, tubo, arrastre de tarjetas, dashboards, metas por funcionario y web app móvil). Ejecutar sobre una base recién cargada con `cargar_datos_demo` | `python pruebas/e2e/pruebas_interfaz.py --url <url> --log <log-servidor>` | 19/19 | [`docs/pruebas/resultados_interfaz.md`](docs/pruebas/resultados_interfaz.md), capturas en [`docs/evidencias/`](docs/evidencias/) |
 | Estrés (Locust, carga progresiva) | ver [`docs/pruebas/plan_pruebas_estres.md`](docs/pruebas/plan_pruebas_estres.md) | Ensayo local ejecutado; **AWS pendiente** | [`docs/pruebas/estres/`](docs/pruebas/estres/) |
 
 Cada caso funcional registra requisito, módulo, precondiciones, pasos, resultado esperado y obtenido, estado, evidencia, responsable y fecha. Los defectos encontrados y su re-prueba están en el registro de defectos de `plan_pruebas_estres.md`. Las pruebas que dependen de AWS quedan como **pendientes justificadas**, no como aprobadas.
@@ -191,7 +196,8 @@ cuentas/        usuarios, roles, login y recuperación de contraseña
 catalogos/      delegaciones, ítems y metas, tipos y sub atenciones
 atenciones/     vecinos e ingreso/consulta de atenciones
 matriz/         trimestres, metas, organizaciones, actividades, reglas de puntaje, ausencias, semáforo y dashboards
-tubo/           tubo de trabajo, evidencias fotográficas, áreas de apoyo y API REST para la app móvil
+tubo/           tubo de trabajo, evidencias fotográficas, áreas de apoyo, API REST y web app móvil (/app/)
+app_movil/      app móvil nativa (Expo / React Native)
 templates/      pantallas (base institucional, acceso, CRUD, atención, errores)
 static/         CSS institucional, JS (SweetAlert2, código, atención), logo y fuentes
 tests/          pruebas funcionales automatizadas
@@ -205,7 +211,7 @@ docs/           despliegue, roles, normas gráficas, BD, resultados y evidencias
 Para fijar la versión entregada:
 
 ```bash
-git tag -a entrega-3 -m "Etapa 3 SGR" && git push origin entrega-3
+git tag -a entrega-final -m "Entrega final SGR" && git push origin entrega-final
 ```
 
-y despliegue esa etiqueta en AWS con `actualizar.sh entrega-2`.
+y despliegue esa etiqueta en AWS con `actualizar.sh entrega-final`.

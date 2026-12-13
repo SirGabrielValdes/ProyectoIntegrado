@@ -86,6 +86,10 @@
         tablero.querySelectorAll(".kanban__lista--destino").forEach(function (l) {
           l.classList.remove("kanban__lista--destino");
         });
+        // SortableJS (modo puntero) deja activa la marca «ignorar el próximo clic» cuando el
+        // arrastre es muy rápido; ese clic sería el del botón del diálogo de confirmación.
+        // Un clic sintético sobre el tablero consume la marca antes de abrir el diálogo.
+        tablero.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
         var tarjeta = evt.item, siguiente = tarjeta.dataset.siguiente;
         // La decisión depende SOLO de la columna sobre la que se soltó, no de dónde alcanzó
         // a insertar la tarjeta la librería durante el arrastre.

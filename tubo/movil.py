@@ -6,6 +6,8 @@ ingresar con usuario y clave, ver compromisos, crear compromisos, subir fotos
 de evidencia y avanzar etapas. Para que el navegador ofrezca «Instalar» el
 sitio debe servirse por HTTPS (en HTTP funciona igual desde el navegador).
 """
+from urllib.parse import quote
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.http import JsonResponse
@@ -44,8 +46,11 @@ def manifiesto(request):
 
 @login_not_required
 def service_worker(request):
-    archivos = [static(f) for f in ("app/app.css", "app/app.js", "vendor/sweetalert2/sweetalert2.all.min.js",
-                                    "app/iconos/icono-192.png", "img/logo-la-serena-blanco.png")]
+    # Mismas URL que pide la página (con ?v=versión), para que la copia sin conexión coincida.
+    version = "?v=" + quote(settings.VERSION_SGR)
+    archivos = [static("app/app.css") + version, static("app/app.js") + version] + [
+        static(f) for f in ("vendor/sweetalert2/sweetalert2.all.min.js", "app/iconos/icono-192.png",
+                            "img/logo-la-serena-blanco.png")]
     respuesta = render(request, "app/sw.js", {"archivos": archivos, "VERSION_SGR": settings.VERSION_SGR},
                        content_type="application/javascript")
     respuesta["Service-Worker-Allowed"] = "/app/"
