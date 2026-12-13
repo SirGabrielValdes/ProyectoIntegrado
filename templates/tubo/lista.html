@@ -1,0 +1,6 @@
+{% extends "crud/lista.html" %}
+{% load sgr %}
+{% block acciones_encabezado %}
+<a class="btn btn-neutro" href="{% url 'tubo:lista' %}">{% icono "tablero" "icono-sm" %}Vista de tablero</a>
+{{ block.super }}
+{% endblock %}

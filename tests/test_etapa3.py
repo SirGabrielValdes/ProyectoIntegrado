@@ -421,6 +421,21 @@ class TuboTests(MatrizBase):
                          ["INGRESADO", "PENDIENTE", "EN_PROCESO", "REALIZADO"])
         self.assertEqual(self.client.get(f"/tubo/{c.pk}/evidencias/{e.pk}/foto/").status_code, 200)
 
+    def test_cambiar_entre_tablero_y_tabla(self):
+        """E3-Tubo | Tubo de trabajo (vistas) | Funcionaria con compromisos | Abrir el tablero, pasar a la vista de tabla y volver con el botón | Cada vista ofrece el enlace a la otra; la búsqueda en vivo de la tabla (solo el listado) no repite la cabecera"""
+        self.entrar("funcionario")
+        self.crear_compromiso()
+        tablero = self.client.get("/tubo/")
+        self.assertContains(tablero, 'href="/tubo/tabla/"')
+        self.assertContains(tablero, "Vista de tabla")
+        tabla = self.client.get("/tubo/tabla/")
+        self.assertContains(tabla, 'href="/tubo/"')
+        self.assertContains(tabla, "Vista de tablero")
+        self.assertContains(tabla, "Ingresar compromiso")                 # conserva su botón original
+        parcial = self.client.get("/tubo/tabla/", {"q": "a"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(parcial.status_code, 200)
+        self.assertNotContains(parcial, "Vista de tablero")
+
     def test_arrastre_solo_a_la_etapa_siguiente(self):
         """E3-Tubo | Tablero Kanban (arrastrar) | Compromiso Ingresado | Enviar el movimiento con destino «En proceso» (saltando una etapa) y luego con destino «Pendiente» | El salto se rechaza en el servidor; la etapa siguiente se acepta y queda en el historial"""
         self.entrar("funcionario")

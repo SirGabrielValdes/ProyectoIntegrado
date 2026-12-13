@@ -103,6 +103,7 @@ class CompromisosMantenedor(Mantenedor):
     campo_estado = None
     permite_editar = False
     plantilla_form = "tubo/form.html"
+    plantilla_lista = "tubo/lista.html"        # la tabla trae el botón «Vista de tablero»
     campos_busqueda = ["codigo", "titulo", "solicitante", "descripcion", "responsable__nombre",
                        "area_apoyo__nombre", "actividad__codigo"]
     columnas = [
