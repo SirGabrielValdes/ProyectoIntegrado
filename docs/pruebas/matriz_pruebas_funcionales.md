@@ -1,6 +1,6 @@
 # Matriz de pruebas funcionales
 
-Ejecución: **13-12-2026 17:38** · Total: **172** · Aprobadas: **172** · No aprobadas: **0** · Base de datos: **sqlite**
+Ejecución: **13-12-2026 17:49** · Total: **172** · Aprobadas: **172** · No aprobadas: **0** · Base de datos: **sqlite**
 
 Generado automáticamente con `python pruebas/generar_matriz.py` (no editar a mano).
 
@@ -50,7 +50,7 @@ Generado automáticamente con `python pruebas/generar_matriz.py` (no editar a ma
 | PF-042 | E3-API móvil | API REST | Sin token, token inválido, clave errónea y usuario con clave provisoria | Llamar a la API | Responde 401, 401, 401 y 403 respectivamente; el token se guarda solo como hash | Aprobada | `tests.test_etapa3.ApiMovilTests.test_api_seguridad` |
 | PF-043 | E3-API móvil | API REST | Compromiso asignado a la funcionaria | Pedir token, listar compromisos y subir una foto de evidencia | Token 201; listado solo de su delegación; evidencia registrada con origen App móvil | Aprobada | `tests.test_etapa3.ApiMovilTests.test_api_token_listado_y_evidencia` |
 | PF-044 | E3-Búsqueda en vivo | Listados | Coordinador; 25 ítems de prueba | Pedir la tabla con la cabecera de búsqueda en vivo y elegir 20 filas | Se devuelve solo la tabla filtrada; el tamaño de página se respeta y se conserva al paginar; valores no permitidos vuelven a 10 | Aprobada | `tests.test_etapa3.CorreccionesTests.test_busqueda_en_vivo_y_filas` |
-| PF-045 | E3-Clave provisoria | Usuarios | Superadministrador crea un usuario | Ingresar con la clave provisoria del correo, navegar y luego cambiarla | Llega el correo; toda ruta redirige al cambio de clave hasta definir una nueva; después ingresa normalmente | Aprobada | `tests.test_etapa3.CorreccionesTests.test_clave_provisoria_y_cambio_obligatorio` |
+| PF-045 | E3-Clave provisoria | Usuarios | Superadministrador crea un usuario | Ingresar con la clave provisoria del correo, navegar y luego cambiarla (sin y con la provisoria como contraseña actual) | Llega el correo; toda ruta redirige al cambio de clave hasta definir una nueva; se exige la provisoria como contraseña actual; después ingresa normalmente | Aprobada | `tests.test_etapa3.CorreccionesTests.test_clave_provisoria_y_cambio_obligatorio` |
 | PF-046 | E3-Código automático | Mantenedores | Superadministrador | Crear delegación, ítem, tipo, sub atención y rol enviando un código manual, y editar enviando otro | El sistema asigna PREFIJO-00000 correlativo e ignora los códigos enviados | Aprobada | `tests.test_etapa3.CorreccionesTests.test_codigos_automaticos_y_no_editables` |
 | PF-047 | E3-Formularios | Delegaciones y organizaciones | Superadministrador | Abrir los formularios de creación | La comuna viene precargada con «La Serena» y sigue editable | Aprobada | `tests.test_etapa3.CorreccionesTests.test_comuna_por_defecto` |
 | PF-048 | E3-Clave provisoria | Usuarios | Usuario existente | Reenviar clave provisoria desde su ficha | Se envía una nueva clave, la anterior deja de funcionar y se exige cambio | Aprobada | `tests.test_etapa3.CorreccionesTests.test_reenviar_clave_provisoria` |

@@ -91,7 +91,7 @@ El script hace el resto: instala los paquetes, crea la base de datos con una cla
 Las fotos de evidencia del tubo y los respaldos de las felicitaciones se guardan en `/opt/sgr/app/media/`. Esa ruta puede cambiarse con `SGR_MEDIA_ROOT`, por ejemplo hacia un volumen EBS aparte.
 
 - No se publican por nginx: se sirven por vistas que validan el permiso y la delegación del usuario.
-- nginx acepta cargas de hasta 12 MB (`client_max_body_size`); cada foto admite un máximo de 8 MB.
+- nginx acepta cargas de hasta 12 MB (`client_max_body_size`); cada foto admite un máximo de 8 MB y 40 megapíxeles.
 - **Respaldos:** además de la base de datos, respalde esta carpeta. Por ejemplo: `sudo tar czf /home/ubuntu/media-$(date +%F).tgz -C /opt/sgr/app media`.
 
 ## Problemas frecuentes

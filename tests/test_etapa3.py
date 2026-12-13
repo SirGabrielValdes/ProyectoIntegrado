@@ -95,7 +95,7 @@ class CorreccionesTests(PruebaSGR):
         self.assertTrue(all(re.fullmatch(r"ROL-\d{5}", c) for c in Rol.objects.values_list("codigo", flat=True)))
 
     def test_clave_provisoria_y_cambio_obligatorio(self):
-        """E3-Clave provisoria | Usuarios | Superadministrador crea un usuario | Ingresar con la clave provisoria del correo, navegar y luego cambiarla | Llega el correo; toda ruta redirige al cambio de clave hasta definir una nueva; después ingresa normalmente"""
+        """E3-Clave provisoria | Usuarios | Superadministrador crea un usuario | Ingresar con la clave provisoria del correo, navegar y luego cambiarla (sin y con la provisoria como contraseña actual) | Llega el correo; toda ruta redirige al cambio de clave hasta definir una nueva; se exige la provisoria como contraseña actual; después ingresa normalmente"""
         self.entrar("superadmin")
         rol = Rol.objects.get(nombre="Funcionario")
         self.client.post("/usuarios/nuevo/", {"nombre": "Nuevo Funcionario", "username": "nuevo", "correo": "nuevo@sgr.test",
@@ -107,9 +107,12 @@ class CorreccionesTests(PruebaSGR):
         self.assertRedirects(r, "/", fetch_redirect_response=False)
         for url in ["/", "/atenciones/", "/actividades/nuevo/"]:
             self.assertRedirects(self.client.get(url), "/cuenta/cambiar-clave/")
-        r = self.client.post("/cuenta/cambiar-clave/", {"clave1": provisoria, "clave2": provisoria})
-        self.assertContains(r, "distinta de la anterior")
         r = self.client.post("/cuenta/cambiar-clave/", {"clave1": "Propia#2026x", "clave2": "Propia#2026x"})
+        self.assertContains(r, "Ingrese su contraseña actual")              # también en el cambio obligatorio
+        r = self.client.post("/cuenta/cambiar-clave/", {"clave_actual": provisoria, "clave1": provisoria, "clave2": provisoria})
+        self.assertContains(r, "distinta de la anterior")
+        r = self.client.post("/cuenta/cambiar-clave/", {"clave_actual": provisoria, "clave1": "Propia#2026x",
+                                                        "clave2": "Propia#2026x"})
         self.assertRedirects(r, "/")
         u = Usuario.objects.get(username="nuevo")
         self.assertFalse(u.debe_cambiar_clave)

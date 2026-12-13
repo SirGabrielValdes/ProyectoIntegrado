@@ -10,6 +10,8 @@ from .models import Compromiso, Evidencia, HistorialCompromiso
 
 FORMATOS_FOTO = {"JPEG", "PNG", "WEBP"}
 MAX_FOTO = 8 * 1024 * 1024
+MENSAJE_PIXELES = "La fotografía es demasiado grande (máximo 40 megapíxeles)."
+MAX_PIXELES = 40_000_000          # una foto de 8 MB bien comprimida puede declarar miles de millones de píxeles
 
 
 def validar_foto(archivo):
@@ -24,9 +26,12 @@ def validar_foto(archivo):
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             imagen = Image.open(archivo)
             formato = imagen.format
+            ancho, alto = imagen.size
+            if ancho * alto > MAX_PIXELES:
+                raise ValidationError(MENSAJE_PIXELES)
             imagen.verify()
     except (Image.DecompressionBombError, Image.DecompressionBombWarning):
-        raise ValidationError("La imagen tiene dimensiones demasiado grandes. Use una foto de menor resolución.")
+        raise ValidationError(MENSAJE_PIXELES)
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
         raise ValidationError("El archivo no es una imagen válida.")
     finally:

@@ -155,7 +155,7 @@ Leyenda: **Operativo** = funciona con persistencia real y está probado · **Sim
 | Validar código | **Operativo** | 6 dígitos; se puede pegar y navegar con el teclado; vigencia, intentos, reenvío con espera y código de un solo uso |
 | Crear nueva contraseña | **Operativo** | Solo tras una verificación válida; política visible; invalida el código usado |
 | CRUD Delegaciones, Roles, Usuarios, Ítems y metas, Tipo de Atención, Sub Atención | **Operativo** | Crear, consultar, listar, editar, eliminar y activar/desactivar, con reglas de integridad. Código automático, no editable |
-| Usuarios nuevos | **Operativo** | Clave provisoria enviada por correo y cambio obligatorio en el primer ingreso; botón «Reenviar clave provisoria» |
+| Usuarios nuevos | **Operativo** | Clave provisoria enviada por correo y cambio obligatorio en el primer ingreso (se ingresa la provisoria como «Contraseña actual»; todo cambio de clave pide la actual); botón «Reenviar clave provisoria» |
 | Búsqueda, filtros, paginador y Exportar a Excel | **Operativo** | Filtrado mientras se escribe (sin botón Buscar), selector de 10/20/50/100 filas y exportación del filtro completo sin datos sensibles |
 | Trimestres y metas | **Operativo** | Abrir, configurar y cerrar trimestres (solo uno abierto); grilla de metas por ítem y cargo |
 | JJVV y organizaciones | **Operativo** | Juntas de vecinos y organizaciones funcionales por delegación |

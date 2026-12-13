@@ -406,6 +406,7 @@ def ui_clave_provisoria(c):
     pg.goto(url + "/atenciones/")
     assert "/cuenta/cambiar-clave/" in pg.url, "Debe forzar el cambio de clave"
     captura(pg, "24_cambio_clave_obligatorio.png")
+    pg.fill("#id_clave_actual", clave)
     pg.fill("#id_clave1", "MiClave#2026")
     pg.fill("#id_clave2", "MiClave#2026")
     pg.click("#form-clave button[type=submit]")

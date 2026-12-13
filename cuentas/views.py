@@ -290,20 +290,19 @@ def _clave_intentos_cambio(usuario):
 def cambiar_clave(request):
     """Cambio obligatorio (tras la clave provisoria) o voluntario.
 
-    En el voluntario se exige la contraseña actual, con bloqueo temporal tras varios
-    errores: una sesión desatendida no basta para adueñarse de la cuenta. En el
-    obligatorio no se pide, porque el usuario acaba de ingresar con la provisoria.
+    Siempre se exige la contraseña actual (en el obligatorio, la clave provisoria del correo),
+    con bloqueo temporal tras varios errores: una sesión desatendida no basta para adueñarse
+    de la cuenta.
     """
     usuario = request.user
     obligatorio = usuario.debe_cambiar_clave
-    form = CambiarClaveForm(request.POST if request.method == "POST" else None, usuario=usuario,
-                            pedir_actual=not obligatorio)
+    form = CambiarClaveForm(request.POST if request.method == "POST" else None, usuario=usuario)
     if request.method == "POST":
         clave_cache = _clave_intentos_cambio(usuario)
         intentos = cache.get(clave_cache, 0)
-        if not obligatorio and intentos >= settings.LOGIN_MAX_INTENTOS:
+        if intentos >= settings.LOGIN_MAX_INTENTOS:
             evento("cambio_clave_bloqueado", request=request, intentos=intentos)
-            form = CambiarClaveForm(None, usuario=usuario, pedir_actual=True)
+            form = CambiarClaveForm(None, usuario=usuario)
             form.bloqueado = (f"Demasiados intentos fallidos con la contraseña actual. Espere "
                               f"{settings.LOGIN_BLOQUEO_MINUTOS} minutos e intente nuevamente.")
         elif form.is_valid():

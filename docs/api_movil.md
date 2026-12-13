@@ -90,7 +90,7 @@ curl -X POST https://<servidor>/api/v1/compromisos/5/evidencias/ \
  "compromiso": "/api/v1/compromisos/5/"}
 ```
 
-Reglas de la foto: JPG, PNG o WEBP, máximo 8 MB y una imagen real (se verifica con Pillow). Un compromiso ya realizado no admite nuevas evidencias.
+Reglas de la foto: JPG, PNG o WEBP, máximo 8 MB y 40 megapíxeles, y una imagen real (se verifica con Pillow). Un compromiso ya realizado no admite nuevas evidencias.
 
 ## Códigos de respuesta
 

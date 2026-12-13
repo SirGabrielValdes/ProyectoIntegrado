@@ -84,7 +84,7 @@ class NuevaClaveForm(forms.Form):
 
 
 class CambiarClaveForm(NuevaClaveForm):
-    """Cambio de clave con la sesión abierta: en el cambio voluntario pide la contraseña actual."""
+    """Cambio de clave con la sesión abierta: siempre pide la contraseña actual (o la provisoria)."""
 
     clave_actual = forms.CharField(
         label="Contraseña actual", strip=False, max_length=128,
@@ -94,13 +94,10 @@ class CambiarClaveForm(NuevaClaveForm):
     )
     field_order = ["clave_actual", "clave1", "clave2"]
 
-    def __init__(self, *args, pedir_actual=True, **kwargs):
+    def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.clave_actual_incorrecta = False
-        if pedir_actual:
-            self.fields["clave1"].widget.attrs.pop("autofocus", None)
-        else:
-            del self.fields["clave_actual"]
+        self.fields["clave1"].widget.attrs.pop("autofocus", None)
 
     def clean_clave_actual(self):
         clave = self.cleaned_data["clave_actual"]

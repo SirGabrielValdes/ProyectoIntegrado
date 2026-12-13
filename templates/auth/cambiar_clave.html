@@ -3,12 +3,12 @@
 {% block titulo %}Cambiar contraseña{% endblock %}
 {% block contenido %}
 <h2>{% if obligatorio %}Cambie su clave provisoria{% else %}Cambiar contraseña{% endif %}</h2>
-<p class="subtitulo">{% if obligatorio %}Hola {{ user.nombre }}. Por seguridad, antes de continuar debe reemplazar la clave provisoria que recibió por correo.{% else %}Confirme su contraseña actual y defina la nueva.{% endif %}</p>
+<p class="subtitulo">{% if obligatorio %}Hola {{ user.nombre }}. Por seguridad, antes de continuar debe reemplazar la clave provisoria que recibió por correo (ingrésela como «Contraseña actual»).{% else %}Confirme su contraseña actual y defina la nueva.{% endif %}</p>
 {% if bloqueado %}<div class="alerta" role="alert">{% icono "alerta" %}<span>{{ bloqueado }}</span></div>{% endif %}
 {% for e in form.non_field_errors %}<div class="alerta" role="alert">{% icono "alerta" %}<span>{{ e }}</span></div>{% endfor %}
 <form method="post" id="form-clave" data-validar data-un-envio novalidate>
   {% csrf_token %}
-  {% if form.clave_actual %}{% include "crud/_campo.html" with campo=form.clave_actual %}{% endif %}
+  {% include "crud/_campo.html" with campo=form.clave_actual %}
   {% include "crud/_campo.html" with campo=form.clave1 %}
   <ul class="requisitos" id="requisitos" aria-live="polite" aria-label="Requisitos de la contraseña">
     {% for clave, texto in requisitos %}<li class="no" data-requisito="{{ clave }}"><span class="marca" aria-hidden="true"></span><span>{{ texto }}</span><span class="sr-only estado-req">(pendiente)</span></li>{% endfor %}
