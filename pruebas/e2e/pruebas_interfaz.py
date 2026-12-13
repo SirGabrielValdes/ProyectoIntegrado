@@ -464,7 +464,7 @@ def ui_tubo(c):
     pg.goto(url + "/dashboard/delegacion/")
     captura(pg, "30_dashboard_delegacion.png", completa=True)
     entrar(pg, url, "superadmin")
-    pg.goto(url + "/dashboard/general/")
+    pg.goto(url + "/dashboard/coordinador/")
     assert "Cumplimiento por delegación" in pg.inner_text("main")
     captura(pg, "31_dashboard_general.png", completa=True)
     return "28..31_*.png"

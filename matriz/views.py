@@ -13,7 +13,7 @@ from core.permisos import requiere_permiso
 from cuentas.models import CARGOS, Usuario
 
 from . import semaforo
-from .models import Actividad, Ausencia, MetaTrimestre, Organizacion, Trimestre
+from .models import Actividad, Ausencia, MetaFuncionario, MetaTrimestre, Organizacion, Trimestre
 from .reglas import MAX_ACTIVIDADES_DIA, calcular_puntaje, errores_de_fecha, limite_ingreso
 
 EXTENSIONES_RESPALDO = (".pdf", ".jpg", ".jpeg", ".png")
@@ -470,6 +470,83 @@ class AusenciasMantenedor(Mantenedor):
 
 
 # =============================================================================
+# Metas por funcionario (ajuste personal sobre la meta del cargo)
+# =============================================================================
+class MetaFuncionarioForm(FormularioBase):
+    class Meta:
+        model = MetaFuncionario
+        fields = ["trimestre", "funcionario", "item", "cantidad", "motivo"]
+        widgets = {"motivo": forms.TextInput(attrs={"placeholder": "Ej.: apoyo a operativo de invierno, jornada parcial…"})}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["funcionario"].queryset = equipo(self.request).order_by("nombre")
+        self.fields["funcionario"].empty_label = "Seleccione un funcionario…"
+        self.fields["trimestre"].queryset = Trimestre.objects.exclude(estado="CERRADO")
+        self.fields["trimestre"].empty_label = "Seleccione un trimestre…"
+        if not self.instance.pk:
+            abierto = Trimestre.abierto()
+            if abierto:
+                self.fields["trimestre"].initial = abierto.pk
+        self.fields["item"].queryset = Item.objects.filter(activo=True)
+        self.fields["item"].empty_label = "Seleccione un ítem…"
+        self.fields["cantidad"].help_text = "Actividades válidas esperadas en el trimestre. Reemplaza la meta del cargo."
+
+    def clean(self):
+        datos = super().clean()
+        t, i, f = datos.get("trimestre"), datos.get("item"), datos.get("funcionario")
+        if t and i and f:
+            if t.estado == "CERRADO":
+                self.add_error("trimestre", "El trimestre está cerrado: sus metas ya no se modifican.")
+            elif MetaFuncionario.objects.filter(trimestre=t, item=i, funcionario=f).exclude(pk=self.instance.pk).exists():
+                self.add_error("item", f"{f.nombre} ya tiene una meta personalizada para este ítem en {t.nombre}. Edítela.")
+        return datos
+
+
+class MetasFuncionarioMantenedor(Mantenedor):
+    modulo = "metas_funcionario"
+    model = MetaFuncionario
+    form_class = MetaFuncionarioForm
+    titulo = "Metas por funcionario"
+    singular = "meta por funcionario"
+    femenino = True
+    campo_estado = None
+    campos_busqueda = ["funcionario__nombre", "item__nombre", "item__codigo", "motivo"]
+    columnas = [
+        Columna("Funcionario", "funcionario.nombre", "enlace"),
+        Columna("Cargo", lambda m: m.funcionario.get_cargo_display() or "—"),
+        Columna("Ítem", lambda m: f"{m.item.codigo} · {m.item.nombre}"),
+        Columna("Meta del cargo", lambda m: m.meta_cargo if m.meta_cargo is not None else "—"),
+        Columna("Meta asignada", "cantidad"),
+        Columna("Trimestre", "trimestre.nombre"),
+    ]
+    columnas_excel = [("Trimestre", "trimestre.nombre"), ("Funcionario", "funcionario.nombre"),
+                      ("Cargo", lambda m: m.funcionario.get_cargo_display()), ("Ítem", "item.nombre"),
+                      ("Meta del cargo", "meta_cargo"), ("Meta asignada", "cantidad"), ("Motivo", "motivo"),
+                      ("Asignada por", "asignado_por.nombre")]
+    detalle = [("Trimestre", "trimestre"), ("Funcionario", "funcionario"),
+               ("Cargo", lambda m: m.funcionario.get_cargo_display() or "—"), ("Ítem", "item"),
+               ("Meta del cargo", lambda m: m.meta_cargo if m.meta_cargo is not None else "Sin meta para su cargo"),
+               ("Meta asignada", "cantidad"), ("Motivo del ajuste", "motivo"), ("Asignada por", "asignado_por"),
+               ("Última modificación", "actualizado")]
+    filtros = [Filtro("trimestre", "Trimestre", lambda r: [(t.pk, t.nombre) for t in Trimestre.objects.all()],
+                      lambda qs, v: qs.filter(trimestre_id=v))]
+    placeholder_busqueda = "Buscar por funcionario, ítem o motivo…"
+    ayuda_lista = ("Ajuste la meta de un funcionario en particular. Si no tiene meta personalizada, "
+                   "rige la meta de su cargo definida en «Trimestres y metas».")
+
+    def queryset(self, request):
+        return MetaFuncionario.objects.select_related("trimestre", "item", "funcionario", "asignado_por").filter(
+            funcionario__delegaciones=request.delegacion_activa).distinct()
+
+    def guardar(self, request, form, creando):
+        meta = form.save(commit=False)
+        meta.asignado_por = request.user
+        meta.save()
+        return meta
+
+
+# =============================================================================
 # Dashboards y semáforo
 # =============================================================================
 def _trimestre(request):
@@ -484,7 +561,7 @@ def _contexto(request, **extra):
     trimestre, trimestres = _trimestre(request)
     u = request.user
     pestanas = [
-        ("general", "General (todas las delegaciones)", reverse("dashboard:general"), u.tiene_permiso("dash_general.ver")),
+        ("general", "Coordinador (sus delegaciones)", reverse("dashboard:general"), u.tiene_permiso("dash_general.ver")),
         ("delegacion", "Por delegación", reverse("dashboard:delegacion"), u.tiene_permiso("dash_delegacion.ver")),
         ("funcionario", "Por funcionario", reverse("dashboard:funcionario"), u.tiene_permiso("dash_funcionario.ver")),
     ]
@@ -533,3 +610,4 @@ trimestres = TrimestresMantenedor()
 organizaciones = OrganizacionesMantenedor()
 actividades = ActividadesMantenedor()
 ausencias = AusenciasMantenedor()
+metas_funcionario = MetasFuncionarioMantenedor()

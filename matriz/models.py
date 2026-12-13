@@ -76,6 +76,41 @@ class MetaTrimestre(models.Model):
         return f"{self.item.nombre} · {self.get_cargo_display()}: {self.cantidad}"
 
 
+class MetaFuncionario(models.Model):
+    """Meta personalizada de un funcionario para un ítem en un trimestre.
+
+    Reemplaza, solo para esa persona, la meta definida para su cargo (por ejemplo,
+    por una tarea especial o una jornada distinta). La asigna el delegado o el coordinador.
+    """
+
+    trimestre = models.ForeignKey(Trimestre, on_delete=models.CASCADE, related_name="metas_funcionario")
+    item = models.ForeignKey(Item, on_delete=models.PROTECT, related_name="metas_funcionario", verbose_name="Ítem")
+    funcionario = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE,
+                                    related_name="metas_personales", verbose_name="Funcionario")
+    cantidad = models.PositiveIntegerField("Meta (actividades)")
+    motivo = models.CharField("Motivo del ajuste", max_length=200)
+    asignado_por = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+                                     related_name="metas_asignadas", verbose_name="Asignada por")
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["funcionario__nombre", "item__codigo"]
+        verbose_name = "meta por funcionario"
+        verbose_name_plural = "metas por funcionario"
+        constraints = [models.UniqueConstraint(fields=["trimestre", "item", "funcionario"],
+                                               name="meta_funcionario_unica")]
+
+    def __str__(self):
+        return f"{self.funcionario} · {self.item.nombre}: {self.cantidad}"
+
+    @property
+    def meta_cargo(self):
+        """Meta que tendría por su cargo (referencia para comparar el ajuste)."""
+        m = MetaTrimestre.objects.filter(trimestre=self.trimestre, item=self.item,
+                                         cargo=self.funcionario.cargo).first()
+        return m.cantidad if m else None
+
+
 class Organizacion(Catalogo):
     """Juntas de vecinos y organizaciones comunitarias funcionales (leyes 19.418 y 20.500)."""
 

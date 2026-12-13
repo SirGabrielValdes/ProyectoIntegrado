@@ -29,13 +29,14 @@
   <div class="tabla-contenedor"><table class="tabla">
     <thead><tr><th scope="col">Ítem</th><th scope="col">Meta</th><th scope="col">Meta ajustada</th><th scope="col">Puntos</th><th scope="col">Cumplimiento</th><th scope="col">Semáforo</th></tr></thead>
     <tbody>{% for i in resumen.items %}<tr>
-      <td>{{ i.item.nombre }}</td><td>{{ i.meta }}</td><td>{{ i.meta_ajustada }}</td>
+      <td>{{ i.item.nombre }}</td>
+      <td>{{ i.meta }}{% if i.personal %} <span class="chip" title="{{ i.motivo }}">Personalizada{% if i.meta_cargo is not None %} (cargo: {{ i.meta_cargo }}){% endif %}</span>{% endif %}</td><td>{{ i.meta_ajustada }}</td>
       <td>{{ i.puntos }}{% if i.sobre_tope %} <span class="chip" title="Puntos que no suben el cumplimiento por el tope de 120 %">+{{ i.puntos_sobre_tope }} sobre el tope</span>{% endif %}</td>
       <td style="min-width:150px">{% include "matriz/_barra.html" with valor=i.cumplimiento c=i.color %}</td>
       <td>{% include "matriz/_semaforo.html" with c=i.color %}</td></tr>
     {% empty %}<tr><td colspan="6">No hay metas definidas para el cargo {{ funcionario.get_cargo_display }} en este trimestre.</td></tr>{% endfor %}</tbody>
   </table></div>
-  <p class="ayuda">Meta ajustada = meta × (días hábiles − días de ausencia) ÷ días hábiles. Una vez alcanzado el 120 % de un ítem, nuevas actividades no suben el puntaje: conviene reforzar los ítems con menor cumplimiento.</p>
+  <p class="ayuda">«Personalizada»: meta asignada a esta persona por el delegado o el coordinador; reemplaza la de su cargo. Meta ajustada = meta × (días hábiles − días de ausencia) ÷ días hábiles. Una vez alcanzado el 120 % de un ítem, nuevas actividades no suben el puntaje: conviene reforzar los ítems con menor cumplimiento.</p>
 </section>
 <section class="panel">
   <h2 class="panel__titulo">{% icono "reloj" %}Ausencias en el trimestre</h2>

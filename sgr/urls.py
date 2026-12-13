@@ -6,7 +6,7 @@ from core import views as core
 from cuentas import views as cuentas
 from cuentas.views import roles, usuarios
 from matriz import views as matriz
-from tubo import api
+from tubo import api, movil
 from tubo.views import areas, compromisos
 
 urls_cuentas = ([
@@ -40,14 +40,16 @@ urlpatterns = [
     path("organizaciones/", include(matriz.organizaciones.urls())),
     path("actividades/", include(matriz.actividades.urls())),
     path("ausencias/", include(matriz.ausencias.urls())),
+    path("metas-funcionario/", include(matriz.metas_funcionario.urls())),
     path("tubo/", include(compromisos.urls())),
     path("areas-apoyo/", include(areas.urls())),
     path("dashboard/", include(([
-        path("general/", matriz.dashboard_general, name="general"),
+        path("coordinador/", matriz.dashboard_general, name="general"),
         path("delegacion/", matriz.dashboard_delegacion, name="delegacion"),
         path("funcionario/", matriz.dashboard_funcionario, name="funcionario"),
     ], "dashboard"))),
     path("api/v1/", include(api.urlpatterns)),
+    path("app/", include(movil.urlpatterns)),
 ]
 
 handler403 = "core.views.error_403"

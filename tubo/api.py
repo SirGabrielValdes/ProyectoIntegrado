@@ -18,7 +18,9 @@ from django.views.decorators.http import require_http_methods
 from cuentas.backends import buscar_por_identificador
 
 from . import servicios
-from .models import Compromiso, TokenApi
+from cuentas.models import Usuario
+
+from .models import AreaApoyo, Compromiso, TokenApi
 
 MAX_INTENTOS = 5
 
@@ -62,8 +64,11 @@ def _json(c, detalle=False):
         "responsable": c.responsable.nombre, "area_apoyo": c.area_apoyo.nombre if c.area_apoyo else None,
         "delegacion": c.delegacion.codigo, "creado": c.creado.isoformat(),
     }
+    siguiente = c.siguiente
+    datos["siguiente"] = {"estado": siguiente[0], "texto": dict(Compromiso.ESTADOS)[siguiente[0]]} if siguiente else None
     if detalle:
         datos["descripcion"] = c.descripcion
+        datos["tiene_evidencia_aprobada"] = c.tiene_evidencia_aprobada()
         datos["evidencias"] = [{
             "id": e.pk, "estado": e.estado, "descripcion": e.descripcion, "origen": e.origen,
             "subida_en": e.subida_en.isoformat(), "comentario_revision": e.comentario_revision,
@@ -99,8 +104,100 @@ def emitir_token(request):
                          "usuario": {"nombre": usuario.nombre, "rol": usuario.rol.nombre}}, status=201)
 
 
+def _texto(datos, campo, largo):
+    return " ".join(str(datos.get(campo) or "").split())[:largo]
+
+
+def _responsables(delegacion):
+    return Usuario.objects.filter(delegaciones=delegacion, is_active=True).order_by("nombre")
+
+
 @con_token("tubo.ver")
 @require_http_methods(["GET"])
+def formulario(request):
+    """Datos para el formulario «Nuevo compromiso» de la app: delegaciones, responsables y áreas."""
+    u = request.usuario_api
+    return JsonResponse({
+        "puede_crear": u.tiene_permiso("tubo.crear"),
+        "puede_editar": u.tiene_permiso("tubo.editar"),
+        "usuario_id": u.pk,
+        "delegaciones": [{
+            "id": d.pk, "codigo": d.codigo, "nombre": d.nombre,
+            "responsables": [{"id": r.pk, "nombre": r.nombre} for r in _responsables(d)],
+        } for d in u.delegaciones_autorizadas()],
+        "areas_apoyo": [{"id": a.pk, "nombre": a.nombre} for a in AreaApoyo.objects.filter(activo=True)],
+    })
+
+
+@con_token("tubo.ver")
+@require_http_methods(["GET", "POST"])
+def compromisos(request):
+    if request.method == "POST":
+        return crear_compromiso(request)
+    return listar_compromisos(request)
+
+
+def crear_compromiso(request):
+    u = request.usuario_api
+    if not u.tiene_permiso("tubo.crear"):
+        return error("Sin permiso para esta operación.", 403)
+    try:
+        datos = json.loads(request.body or b"{}")
+    except json.JSONDecodeError:
+        return error("El cuerpo debe ser JSON.", 400)
+    errores = {}
+    titulo, solicitante = _texto(datos, "titulo", 150), _texto(datos, "solicitante", 120)
+    descripcion = str(datos.get("descripcion") or "").strip()[:1500]
+    if not titulo:
+        errores["titulo"] = "Indique el compromiso."
+    if not solicitante:
+        errores["solicitante"] = "Indique el solicitante."
+    autorizadas = {d.pk: d for d in u.delegaciones_autorizadas()}
+    delegacion = autorizadas.get(_entero(datos.get("delegacion"))) if datos.get("delegacion") else (
+        next(iter(autorizadas.values())) if len(autorizadas) == 1 else None)
+    if delegacion is None:
+        errores["delegacion"] = "Seleccione una de sus delegaciones autorizadas."
+    responsable = None
+    if delegacion is not None:
+        id_resp = _entero(datos.get("responsable")) or u.pk
+        responsable = _responsables(delegacion).filter(pk=id_resp).first()
+        if responsable is None:
+            errores["responsable"] = "El responsable debe ser un usuario activo de la delegación."
+    area = None
+    if datos.get("area_apoyo"):
+        area = AreaApoyo.objects.filter(activo=True, pk=_entero(datos.get("area_apoyo"))).first()
+        if area is None:
+            errores["area_apoyo"] = "Área de apoyo no válida."
+    if errores:
+        return JsonResponse({"error": "Revise los datos del compromiso.", "campos": errores}, status=400)
+    c = Compromiso.objects.create(titulo=titulo, solicitante=solicitante, descripcion=descripcion,
+                                  delegacion=delegacion, responsable=responsable, area_apoyo=area, creado_por=u)
+    servicios.registrar_ingreso(c, u)
+    return JsonResponse({**_json(c, detalle=True), "mensaje": f"Compromiso {c.codigo} ingresado al tubo."},
+                        status=201)
+
+
+def _entero(valor):
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        return None
+
+
+@con_token("tubo.editar")
+@require_http_methods(["POST"])
+def avanzar_compromiso(request, pk):
+    """Mueve el compromiso a la etapa siguiente (mismas reglas que el tablero web)."""
+    c = _compromisos(request.usuario_api).filter(pk=pk).first()
+    if c is None:
+        return error("Compromiso no encontrado o fuera de su alcance.", 404)
+    try:
+        c = servicios.avanzar(c, request.usuario_api, "Movido desde la app móvil.")
+    except ValidationError as ex:
+        return error(" ".join(ex.messages), 400)
+    return JsonResponse({**_json(c, detalle=True), "mensaje": f"{c.codigo} pasó a «{c.estado_texto}»."})
+
+
 def listar_compromisos(request):
     qs = _compromisos(request.usuario_api)
     if request.GET.get("asignados") == "1":
@@ -137,7 +234,9 @@ def subir_evidencia(request, pk):
 
 urlpatterns = ([
     path("token/", emitir_token, name="token"),
-    path("compromisos/", listar_compromisos, name="compromisos"),
+    path("formulario/", formulario, name="formulario"),
+    path("compromisos/", compromisos, name="compromisos"),
     path("compromisos/<int:pk>/", ver_compromiso, name="compromiso"),
+    path("compromisos/<int:pk>/avanzar/", avanzar_compromiso, name="avanzar"),
     path("compromisos/<int:pk>/evidencias/", subir_evidencia, name="evidencias"),
 ], "api")

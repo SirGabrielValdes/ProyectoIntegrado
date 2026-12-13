@@ -14,7 +14,7 @@ from django.db.models import Count, Sum
 from catalogos.models import Delegacion
 from cuentas.models import Usuario
 
-from .models import Actividad, Ausencia, MetaTrimestre
+from .models import Actividad, Ausencia, MetaFuncionario, MetaTrimestre
 from .reglas import TOPE_CUMPLIMIENTO, cumplimiento
 
 UMBRAL_VERDE = 1.0
@@ -56,12 +56,33 @@ def _promedio(valores):
     return sum(valores) / len(valores) if valores else None
 
 
-def resumen_funcionario(funcionario, trimestre, metas=None, puntos=None, ausencias=None):
+class MetaAplicada:
+    """Meta que rige a un funcionario en un ítem: la de su cargo o su meta personalizada."""
+
+    def __init__(self, item, cantidad, personal=False, cargo=None, motivo=""):
+        self.item, self.item_id, self.cantidad = item, item.pk, cantidad
+        self.personal, self.cantidad_cargo, self.motivo = personal, cargo, motivo
+
+
+def metas_de(funcionario, metas_cargo, personales):
+    """Combina las metas del cargo con las personalizadas (estas reemplazan a las del cargo)."""
+    por_item = {m.item_id: MetaAplicada(m.item, m.cantidad) for m in metas_cargo}
+    for p in personales:
+        base = por_item.get(p.item_id)
+        por_item[p.item_id] = MetaAplicada(p.item, p.cantidad, True, base.cantidad if base else None, p.motivo)
+    return sorted(por_item.values(), key=lambda m: m.item.codigo)
+
+
+def resumen_funcionario(funcionario, trimestre, metas=None, puntos=None, ausencias=None, personales=None):
     habiles = trimestre.dias_habiles or 1
     ausente = dias_ausencia(funcionario, trimestre, ausencias)
     factor = max(habiles - ausente, 0) / habiles
     if metas is None:
         metas = list(MetaTrimestre.objects.filter(trimestre=trimestre, cargo=funcionario.cargo).select_related("item"))
+    if personales is None:
+        personales = list(MetaFuncionario.objects.filter(trimestre=trimestre, funcionario=funcionario)
+                          .select_related("item"))
+    metas = metas_de(funcionario, metas, personales)
     if puntos is None:
         puntos = {r["item"]: r["p"] or 0 for r in Actividad.objects.filter(
             trimestre=trimestre, funcionario=funcionario).values("item").annotate(p=Sum("puntaje"))}
@@ -72,6 +93,7 @@ def resumen_funcionario(funcionario, trimestre, metas=None, puntos=None, ausenci
         cump = cumplimiento(pts, meta_aj)
         items.append({
             "item": m.item, "meta": m.cantidad, "meta_ajustada": meta_aj, "puntos": pts,
+            "personal": m.personal, "meta_cargo": m.cantidad_cargo, "motivo": m.motivo,
             "cumplimiento": cump, "color": color(cump),
             "sobre_tope": bool(meta_aj) and pts / meta_aj > TOPE_CUMPLIMIENTO,
             "puntos_sobre_tope": max(0, round(pts - meta_aj * TOPE_CUMPLIMIENTO, 1)) if meta_aj else 0,
@@ -99,8 +121,11 @@ def resumen_delegacion(delegacion, trimestre):
     for a in Ausencia.objects.filter(funcionario__in=funcionarios, hasta__gte=trimestre.inicio,
                                      desde__lte=trimestre.fin):
         ausencias[a.funcionario_id].append(a)
+    personales = defaultdict(list)
+    for m in MetaFuncionario.objects.filter(trimestre=trimestre, funcionario__in=funcionarios).select_related("item"):
+        personales[m.funcionario_id].append(m)
     resumenes = [resumen_funcionario(f, trimestre, metas_por_cargo.get(f.cargo, []), puntos[f.pk],
-                                     ausencias[f.pk]) for f in funcionarios]
+                                     ausencias[f.pk], personales[f.pk]) for f in funcionarios]
     # Visión de equipo: por ítem se suman los puntos y las metas ajustadas de todos los funcionarios.
     por_item = {}
     for r in resumenes:
@@ -128,4 +153,12 @@ def resumen_general(trimestre, delegaciones=None):
     conteo = defaultdict(int)
     for f in filas:
         conteo[f["color"]] += 1
-    return {"delegaciones": filas, "total": total, "color": color(total), "conteo": dict(conteo)}
+    # Ranking: de mayor a menor cumplimiento (las delegaciones sin meta quedan al final).
+    ranking = sorted(filas, key=lambda f: (f["total"] is None, -(f["total"] or 0)))
+    # Alertas: funcionarios en rojo en cualquiera de las delegaciones, de menor a mayor cumplimiento.
+    alertas = sorted(
+        ({"delegacion": f["delegacion"], **r} for f in filas for r in f["funcionarios"] if r["color"] == "ROJO"),
+        key=lambda r: r["total"] or 0)
+    funcionarios = sum(len(f["funcionarios"]) for f in filas)
+    return {"delegaciones": filas, "ranking": ranking, "alertas": alertas, "total": total, "color": color(total),
+            "conteo": dict(conteo), "funcionarios": funcionarios}

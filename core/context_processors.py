@@ -17,6 +17,7 @@ MENU = [
     ("tubo", "Tubo de trabajo", "tubo:lista", "tablero"),
     ("dashboard", "Dashboards", None, "grafico"),
     ("ausencias", "Ausencias", "ausencias:lista", "reloj"),
+    ("metas_funcionario", "Metas por funcionario", "metas_funcionario:lista", "meta"),
     ("organizaciones", "JJVV y organizaciones", "organizaciones:lista", "personas"),
     ("trimestres", "Trimestres y metas", "trimestres:lista", "calendario"),
     ("areas", "Áreas de apoyo", "areas:lista", "edificio"),

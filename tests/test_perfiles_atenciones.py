@@ -40,7 +40,7 @@ class PerfilesTests(PruebaSGR):
         self.entrar("funcionario")
         for url in ["/delegaciones/", "/roles/", "/usuarios/", "/usuarios/nuevo/", "/items/exportar/",
                     "/tipos-atencion/", "/sub-atenciones/1/editar/", "/modulo/auditoria/", "/trimestres/",
-                    "/ausencias/", "/ausencias/nuevo/", "/dashboard/general/", "/dashboard/delegacion/",
+                    "/ausencias/", "/ausencias/nuevo/", "/dashboard/coordinador/", "/dashboard/delegacion/",
                     "/areas-apoyo/", "/actividades/exportar/"]:
             self.assertEqual(self.client.get(url).status_code, 403, url)
         self.assertEqual(self.client.post("/items/1/eliminar/").status_code, 403)

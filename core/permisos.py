@@ -32,10 +32,11 @@ MODULOS = [
     ("trimestres", "Trimestres y metas", ["ver", "crear", "editar", "eliminar", "exportar"], "operativo"),
     ("organizaciones", "JJVV y organizaciones", ["ver", "crear", "editar", "eliminar", "exportar"], "operativo"),
     ("actividades", "Matriz de actividades", ["ver", "crear", "eliminar", "exportar", "aprobar"], "operativo"),
+    ("metas_funcionario", "Metas por funcionario", ["ver", "crear", "editar", "eliminar", "exportar"], "operativo"),
     ("ausencias", "Ausencias (semáforo)", ["ver", "crear", "editar", "eliminar", "exportar"], "operativo"),
     ("tubo", "Tubo de trabajo", ["ver", "crear", "editar", "exportar", "aprobar"], "operativo"),
     ("areas", "Áreas de apoyo", ["ver", "crear", "editar", "eliminar", "exportar"], "operativo"),
-    ("dash_general", "Dashboard general", ["ver"], "operativo"),
+    ("dash_general", "Dashboard coordinador", ["ver"], "operativo"),
     ("dash_delegacion", "Dashboard por delegación", ["ver"], "operativo"),
     ("dash_funcionario", "Dashboard por funcionario", ["ver"], "operativo"),
     ("vecinos", "Vecinos", ["ver"], "pendiente"),
@@ -81,6 +82,7 @@ ROLES_BASE = {
             + _mod("organizaciones", *CRUD)
             + _mod("actividades", "ver", "exportar", "aprobar")
             + _mod("ausencias", *CRUD)
+            + _mod("metas_funcionario", *CRUD)
             + _mod("tubo", "ver", "crear", "editar", "exportar", "aprobar")
             + _mod("areas", *CRUD)
             + ["dash_general.ver", "dash_delegacion.ver", "dash_funcionario.ver"]
@@ -100,6 +102,7 @@ ROLES_BASE = {
             + _mod("organizaciones", *CRUD)
             + _mod("actividades", "ver", "crear", "eliminar", "exportar", "aprobar")
             + _mod("ausencias", *CRUD)
+            + _mod("metas_funcionario", *CRUD)
             + _mod("tubo", "ver", "crear", "editar", "exportar", "aprobar")
             + ["dash_delegacion.ver", "dash_funcionario.ver"]
             + ["vecinos.ver", "reportes.ver"]

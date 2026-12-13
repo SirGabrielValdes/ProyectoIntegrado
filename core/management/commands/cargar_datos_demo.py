@@ -24,7 +24,7 @@ from catalogos.models import Delegacion, Item, SubAtencion, TipoAtencion
 from core.permisos import ROLES_BASE
 from core.validadores import digito_verificador
 from cuentas.models import Rol, Usuario
-from matriz.models import Actividad, Ausencia, MetaTrimestre, Organizacion, Trimestre
+from matriz.models import Actividad, Ausencia, MetaFuncionario, MetaTrimestre, Organizacion, Trimestre
 from matriz.reglas import MAX_ACTIVIDADES_DIA, calcular_puntaje
 from tubo.models import AreaApoyo, Compromiso, Evidencia, HistorialCompromiso
 
@@ -290,6 +290,12 @@ class Command(BaseCommand):
             a.save()
 
     def _ausencias(self, trimestre, usuarios):
+        # Meta personalizada de ejemplo: reemplaza la de su cargo solo para esta persona.
+        base = MetaTrimestre.objects.filter(trimestre=trimestre, cargo=usuarios["servicios"].cargo).first()
+        if base and not MetaFuncionario.objects.filter(trimestre=trimestre, funcionario=usuarios["servicios"]).exists():
+            MetaFuncionario.objects.create(trimestre=trimestre, item=base.item, funcionario=usuarios["servicios"],
+                                           cantidad=max(1, base.cantidad // 2), asignado_por=usuarios["delegado"],
+                                           motivo="Media jornada por apoyo a operativo de invierno (dato de prueba)")
         if Ausencia.objects.filter(funcionario=usuarios["funcionario"]).exists():
             return
         desde = trimestre.inicio + timedelta(days=14)
