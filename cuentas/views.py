@@ -18,9 +18,10 @@ from django.views.decorators.http import require_POST
 from core.crud import Columna, Filtro, Mantenedor, filtro_estado
 from core.middleware import CLAVE_SESION
 from core.permisos import ACCIONES, NOMBRE_MODULO, requiere_permiso
+from core.seguridad import evento
 
 from .backends import buscar_por_identificador
-from .forms import (LoginForm, NuevaClaveForm, RolForm, SolicitarCodigoForm, UsuarioForm,
+from .forms import (CambiarClaveForm, LoginForm, NuevaClaveForm, RolForm, SolicitarCodigoForm, UsuarioForm,
                     ValidarCodigoForm)
 from .models import Rol, SolicitudRecuperacion, Usuario
 from .servicios import enviar_clave_provisoria, generar_clave_provisoria
@@ -50,11 +51,14 @@ def ingresar(request):
         clave_cache = _clave_intentos(identificador)
         intentos = cache.get(clave_cache, 0)
         if intentos >= settings.LOGIN_MAX_INTENTOS:
+            evento("login_bloqueado", request=request, usuario=identificador, intentos=intentos)
             form.add_error(None, f"Demasiados intentos fallidos. Espere {settings.LOGIN_BLOQUEO_MINUTOS} "
                                  "minutos e intente nuevamente, o recupere su contraseña.")
         else:
             usuario = buscar_por_identificador(identificador)
             if usuario and usuario.check_password(form.cleaned_data["clave"]):
+                if not (usuario.is_active and usuario.rol.activo):
+                    evento("login_cuenta_inactiva", request=request, usuario=usuario.username)
                 if not usuario.is_active:
                     form.add_error(None, "Su cuenta está inactiva. Contacte al administrador del sistema.")
                 elif not usuario.rol.activo:
@@ -65,6 +69,7 @@ def ingresar(request):
                 else:
                     cache.delete(clave_cache)
                     login(request, usuario, backend="cuentas.backends.UsuarioOCorreoBackend")
+                    evento("login_exitoso", logging.INFO, request=request)
                     request.session[CLAVE_SESION] = usuario.delegaciones_autorizadas().order_by("codigo").first().pk
                     messages.success(request, f"Bienvenido(a), {usuario.nombre}.")
                     destino = request.POST.get("next") or request.GET.get("next")
@@ -74,6 +79,7 @@ def ingresar(request):
                     return redirect("core:inicio")
             else:
                 cache.set(clave_cache, intentos + 1, settings.LOGIN_BLOQUEO_MINUTOS * 60)
+                evento("login_fallido", request=request, usuario=identificador, intento=intentos + 1)
                 restantes = settings.LOGIN_MAX_INTENTOS - intentos - 1
                 texto = "Usuario/correo o contraseña incorrectos. Verifique sus datos."
                 if 0 < restantes <= 2:
@@ -87,6 +93,7 @@ def ingresar(request):
 
 @require_POST
 def salir(request):
+    evento("logout", logging.INFO, request=request)
     logout(request)
     messages.success(request, "Sesión cerrada correctamente.")
     return redirect("cuentas:login")
@@ -137,7 +144,7 @@ def solicitar_codigo(request):
                 _enviar_codigo(usuario, codigo)
                 token = solicitud.token
             else:
-                log.warning("Límite de solicitudes de recuperación alcanzado para usuario %s", usuario.pk)
+                evento("recuperacion_limite", request=request, usuario=usuario.username)
         ahora = timezone.now()
         # El flujo es idéntico exista o no el correo: no se revela información de cuentas.
         request.session[SESION_RECUPERACION] = {
@@ -264,6 +271,7 @@ def nueva_clave(request):
         cache.delete(_clave_intentos(usuario.username))
         cache.delete(_clave_intentos(usuario.correo))
         request.session.pop(SESION_RECUPERACION, None)
+        evento("clave_restablecida", logging.INFO, request=request, usuario=usuario.username)
         messages.success(request, "Contraseña actualizada correctamente. Ingrese con su nueva contraseña.")
         return redirect("cuentas:login")
     return render(request, "auth/nueva_clave.html", {
@@ -275,19 +283,45 @@ def nueva_clave(request):
 # =============================================================================
 # Cambio de clave (obligatorio tras clave provisoria, o voluntario)
 # =============================================================================
+def _clave_intentos_cambio(usuario):
+    return f"cambio-clave-intentos:{usuario.pk}"
+
+
 def cambiar_clave(request):
+    """Cambio obligatorio (tras la clave provisoria) o voluntario.
+
+    En el voluntario se exige la contraseña actual, con bloqueo temporal tras varios
+    errores: una sesión desatendida no basta para adueñarse de la cuenta. En el
+    obligatorio no se pide, porque el usuario acaba de ingresar con la provisoria.
+    """
     usuario = request.user
-    form = NuevaClaveForm(request.POST if request.method == "POST" else None, usuario=usuario)
-    if request.method == "POST" and form.is_valid():
-        usuario.set_password(form.cleaned_data["clave1"])
-        usuario.debe_cambiar_clave = False
-        usuario.save(update_fields=["password", "debe_cambiar_clave"])
-        update_session_auth_hash(request, usuario)
-        messages.success(request, "Contraseña actualizada correctamente.")
-        return redirect("core:inicio")
+    obligatorio = usuario.debe_cambiar_clave
+    form = CambiarClaveForm(request.POST if request.method == "POST" else None, usuario=usuario,
+                            pedir_actual=not obligatorio)
+    if request.method == "POST":
+        clave_cache = _clave_intentos_cambio(usuario)
+        intentos = cache.get(clave_cache, 0)
+        if not obligatorio and intentos >= settings.LOGIN_MAX_INTENTOS:
+            evento("cambio_clave_bloqueado", request=request, intentos=intentos)
+            form = CambiarClaveForm(None, usuario=usuario, pedir_actual=True)
+            form.bloqueado = (f"Demasiados intentos fallidos con la contraseña actual. Espere "
+                              f"{settings.LOGIN_BLOQUEO_MINUTOS} minutos e intente nuevamente.")
+        elif form.is_valid():
+            usuario.set_password(form.cleaned_data["clave1"])
+            usuario.debe_cambiar_clave = False
+            usuario.save(update_fields=["password", "debe_cambiar_clave"])
+            update_session_auth_hash(request, usuario)
+            cache.delete(clave_cache)
+            evento("clave_cambiada", logging.INFO, request=request, tipo="obligatorio" if obligatorio else "voluntario")
+            messages.success(request, "Contraseña actualizada correctamente.")
+            return redirect("core:inicio")
+        elif form.clave_actual_incorrecta:
+            cache.set(clave_cache, intentos + 1, settings.LOGIN_BLOQUEO_MINUTOS * 60)
+            evento("cambio_clave_fallido", request=request, intento=intentos + 1)
+    bloqueado = getattr(form, "bloqueado", "")
     return render(request, "auth/cambiar_clave.html", {
-        "form": form, "requisitos": REQUISITOS_CLAVE, "obligatorio": usuario.debe_cambiar_clave,
-        "errores_formulario": request.method == "POST" and bool(form.errors),
+        "form": form, "requisitos": REQUISITOS_CLAVE, "obligatorio": obligatorio, "bloqueado": bloqueado,
+        "errores_formulario": request.method == "POST" and (bool(form.errors) or bool(bloqueado)),
     })
 
 

@@ -125,6 +125,17 @@ class FormularioBase(forms.ModelForm):
         pass
 
 
+def neutralizar_formulas(libro):
+    """Inyección de fórmulas (CSV/Excel injection): un texto del usuario que empieza con =, +, - o @
+    se guarda como texto (con prefijo de comilla) y Excel nunca lo ejecuta como fórmula."""
+    for hoja in libro.worksheets:
+        for fila in hoja.iter_rows():
+            for celda in fila:
+                if celda.data_type == "f":
+                    celda.data_type = "s"
+                    celda.quotePrefix = True
+
+
 class Mantenedor:
     modulo = ""
     model = None
@@ -382,6 +393,7 @@ class Mantenedor:
         info.append(["Total de registros", qs.count()])
         info.append(["Exportado por", f"{request.user.nombre} ({request.user.rol})"])
         info.append(["Fecha", timezone.localtime().strftime("%d-%m-%Y %H:%M")])
+        neutralizar_formulas(libro)
         salida = BytesIO()
         libro.save(salida)
         nombre = f"{self.modulo}_{timezone.localtime().strftime('%Y%m%d_%H%M')}.xlsx"

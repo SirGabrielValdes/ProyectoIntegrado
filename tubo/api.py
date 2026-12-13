@@ -5,6 +5,7 @@ Autenticación: POST /api/v1/token/ con usuario o correo y clave entrega un toke
 las demás rutas exigen la cabecera «Authorization: Token <token>».
 """
 import json
+import logging
 from functools import wraps
 
 from django.contrib.auth.decorators import login_not_required
@@ -15,6 +16,7 @@ from django.urls import path, reverse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from core.seguridad import evento
 from cuentas.backends import buscar_por_identificador
 
 from . import servicios
@@ -29,6 +31,15 @@ def error(mensaje, estado):
     return JsonResponse({"error": mensaje}, status=estado)
 
 
+def _cuerpo_json(request):
+    """Cuerpo JSON como diccionario, o None si no es un objeto JSON válido (null, lista, texto…)."""
+    try:
+        datos = json.loads(request.body or b"{}")
+    except (json.JSONDecodeError, UnicodeDecodeError, RecursionError, ValueError):
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
 def con_token(permiso):
     def decorador(vista):
         @csrf_exempt
@@ -39,6 +50,7 @@ def con_token(permiso):
             tipo, _, clave = cabecera.partition(" ")
             token = TokenApi.validar(clave.strip()) if tipo == "Token" else None
             if token is None:
+                evento("api_token_invalido", request=request, tipo=tipo or "-")
                 return error("Token ausente, inválido o vencido.", 401)
             usuario = token.usuario
             if not usuario.is_active or not usuario.rol.activo or usuario.debe_cambiar_clave:
@@ -80,19 +92,22 @@ def _json(c, detalle=False):
 @login_not_required
 @require_http_methods(["POST"])
 def emitir_token(request):
-    try:
-        datos = json.loads(request.body or b"{}")
-    except json.JSONDecodeError:
-        datos = request.POST
-    identificador, clave = (datos.get("identificador") or "").strip(), datos.get("clave") or ""
+    datos = _cuerpo_json(request) if request.content_type == "application/json" else request.POST
+    if datos is None:
+        return error("El cuerpo debe ser un objeto JSON con identificador y clave.", 400)
+    identificador, clave = datos.get("identificador"), datos.get("clave")
+    identificador = identificador.strip() if isinstance(identificador, str) else ""
+    clave = clave if isinstance(clave, str) else ""
     if not identificador or not clave:
         return error("Indique identificador y clave.", 400)
     intentos_clave = "api-intentos:" + identificador.lower()[:120]
     if cache.get(intentos_clave, 0) >= MAX_INTENTOS:
+        evento("api_login_bloqueado", request=request, usuario=identificador)
         return error("Demasiados intentos fallidos. Espere unos minutos.", 429)
     usuario = buscar_por_identificador(identificador)
     if not usuario or not usuario.check_password(clave):
         cache.set(intentos_clave, cache.get(intentos_clave, 0) + 1, 300)
+        evento("api_login_fallido", request=request, usuario=identificador)
         return error("Credenciales incorrectas.", 401)
     if not usuario.is_active or not usuario.rol.activo:
         return error("La cuenta está inactiva.", 403)
@@ -100,12 +115,14 @@ def emitir_token(request):
         return error("Debe cambiar su clave provisoria en el sitio web antes de usar la app.", 403)
     cache.delete(intentos_clave)
     token, clave_token = TokenApi.emitir(usuario)
+    evento("api_token_emitido", logging.INFO, request=request, usuario=usuario.username)
     return JsonResponse({"token": clave_token, "expira": token.expira.isoformat(),
                          "usuario": {"nombre": usuario.nombre, "rol": usuario.rol.nombre}}, status=201)
 
 
 def _texto(datos, campo, largo):
-    return " ".join(str(datos.get(campo) or "").split())[:largo]
+    valor = datos.get(campo)
+    return " ".join(valor.split())[:largo] if isinstance(valor, str) else ""
 
 
 def _responsables(delegacion):
@@ -141,10 +158,9 @@ def crear_compromiso(request):
     u = request.usuario_api
     if not u.tiene_permiso("tubo.crear"):
         return error("Sin permiso para esta operación.", 403)
-    try:
-        datos = json.loads(request.body or b"{}")
-    except json.JSONDecodeError:
-        return error("El cuerpo debe ser JSON.", 400)
+    datos = _cuerpo_json(request)
+    if datos is None:
+        return error("El cuerpo debe ser un objeto JSON.", 400)
     errores = {}
     titulo, solicitante = _texto(datos, "titulo", 150), _texto(datos, "solicitante", 120)
     descripcion = str(datos.get("descripcion") or "").strip()[:1500]
@@ -178,10 +194,14 @@ def crear_compromiso(request):
 
 
 def _entero(valor):
-    try:
-        return int(valor)
-    except (TypeError, ValueError):
+    """Identificador positivo o None (rechaza textos, infinitos y números fuera del rango de la base)."""
+    if isinstance(valor, bool):
         return None
+    try:
+        n = int(valor)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    return n if 0 < n < 2 ** 63 else None
 
 
 @con_token("tubo.editar")

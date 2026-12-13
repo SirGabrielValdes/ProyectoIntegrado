@@ -11,6 +11,7 @@ from catalogos.models import Delegacion, Item, SubAtencion, TipoAtencion
 from cuentas.models import Rol, Usuario
 
 from .middleware import CLAVE_SESION
+from .seguridad import evento
 from .permisos import ACCIONES, ESTADO_MODULO, MODULOS, NOMBRE_MODULO
 
 PENDIENTES = {
@@ -120,6 +121,9 @@ def pendiente(request, modulo):
 
 @login_not_required
 def error_403(request, exception=None):
+    # El motivo interno (p. ej. «Sin permiso: usuarios.ver») va al registro, nunca a la pantalla.
+    evento("acceso_denegado", request=request, metodo=request.method,
+           motivo=str(exception) if exception else None)
     return render(request, "errores/403.html", status=403)
 
 

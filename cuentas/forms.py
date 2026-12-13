@@ -83,6 +83,33 @@ class NuevaClaveForm(forms.Form):
         return datos
 
 
+class CambiarClaveForm(NuevaClaveForm):
+    """Cambio de clave con la sesión abierta: en el cambio voluntario pide la contraseña actual."""
+
+    clave_actual = forms.CharField(
+        label="Contraseña actual", strip=False, max_length=128,
+        error_messages={"required": "Ingrese su contraseña actual."},
+        widget=forms.PasswordInput(attrs={"class": "campo-input", "autocomplete": "current-password",
+                                          "autofocus": True}),
+    )
+    field_order = ["clave_actual", "clave1", "clave2"]
+
+    def __init__(self, *args, pedir_actual=True, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.clave_actual_incorrecta = False
+        if pedir_actual:
+            self.fields["clave1"].widget.attrs.pop("autofocus", None)
+        else:
+            del self.fields["clave_actual"]
+
+    def clean_clave_actual(self):
+        clave = self.cleaned_data["clave_actual"]
+        if not self.usuario.check_password(clave):
+            self.clave_actual_incorrecta = True
+            raise ValidationError("La contraseña actual no es correcta.")
+        return clave
+
+
 # --- Roles -------------------------------------------------------------------
 class RolForm(FormularioBase):
     permisos = forms.MultipleChoiceField(

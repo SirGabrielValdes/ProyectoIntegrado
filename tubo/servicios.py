@@ -1,4 +1,6 @@
 """Reglas del tubo de trabajo, compartidas por la web y la API móvil."""
+import warnings
+
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -16,10 +18,16 @@ def validar_foto(archivo):
     if archivo.size > MAX_FOTO:
         raise ValidationError("La fotografía no puede superar 8 MB.")
     try:
-        imagen = Image.open(archivo)
-        formato = imagen.format
-        imagen.verify()
-    except (UnidentifiedImageError, OSError, SyntaxError):
+        # Una «bomba de descompresión» (pocos KB con dimensiones gigantes) se trata como error,
+        # no como advertencia: no se acepta ni se intenta procesar.
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
+            imagen = Image.open(archivo)
+            formato = imagen.format
+            imagen.verify()
+    except (Image.DecompressionBombError, Image.DecompressionBombWarning):
+        raise ValidationError("La imagen tiene dimensiones demasiado grandes. Use una foto de menor resolución.")
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError):
         raise ValidationError("El archivo no es una imagen válida.")
     finally:
         archivo.seek(0)
