@@ -1,6 +1,6 @@
 # Matriz de pruebas funcionales
 
-Ejecución: **13-12-2026 17:49** · Total: **172** · Aprobadas: **172** · No aprobadas: **0** · Base de datos: **sqlite**
+Ejecución: **14-12-2026 00:38** · Total: **172** · Aprobadas: **172** · No aprobadas: **0** · Base de datos: **sqlite**
 
 Generado automáticamente con `python pruebas/generar_matriz.py` (no editar a mano).
 

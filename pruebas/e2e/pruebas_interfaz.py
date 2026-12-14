@@ -613,6 +613,10 @@ def ui_app_movil(c):
     pg.evaluate("localStorage.clear()")
     pg.reload()
     pg.wait_for_selector("#form-ingreso")
+    # DEF-10: sin sesión no deben verse «Volver», «Salir» ni las pestañas.
+    for sel in ("#btn-volver", "#btn-salir", "#pestanas"):
+        assert not pg.is_visible(sel), f"{sel} visible en la pantalla de ingreso"
+    captura(pg, "43_app_ingreso.png")
     pg.fill("#ident", "funcionario")
     pg.fill("#clave", NUEVA)
     pg.press("#clave", "Enter")
@@ -642,7 +646,7 @@ def ui_app_movil(c):
     captura(pg, "42_app_detalle_evidencia.png", completa=True)
     pg.evaluate("localStorage.clear()")
     pg.set_viewport_size({"width": 1366, "height": 850})
-    return "40..42_*.png"
+    return "40..43_*.png"
 
 
 def main():

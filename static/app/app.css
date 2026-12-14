@@ -6,6 +6,9 @@
 @font-face { font-family: "Open Sans"; font-weight: 600; font-display: swap;
   src: url("../vendor/fonts/open-sans-latin-600-normal.woff2") format("woff2"); }
 
+/* DEF-10: el atributo hidden debe ganar a los display de los componentes (botones y pestañas). */
+[hidden] { display: none !important; }
+
 :root {
   --rojo: #C41230; --rojo-osc: #8E0D23; --rosa: #F6E1E5;
   --tinta: #2B2B2B; --gris: #6E6E6E; --gris-200: #E3E3E3; --gris-100: #F4F2F2; --blanco: #FFFFFF;
